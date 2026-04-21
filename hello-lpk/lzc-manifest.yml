@@ -1,0 +1,38 @@
+application:
+  subdomain: hello-lpk # 默认访问子域名前缀
+#@build if env.DEV_MODE=1
+  injects:
+    - id: frontend-dev-proxy
+      on: request
+      auth_required: false
+      when:
+        - "/*"
+      do:
+        - src: |
+            const devPort = 3000;
+            #@build include ./manifest.dev.page.js
+
+            if (!ctx.dev.id) {
+              ctx.response.send(200, renderDevPage("not_linked", devPort));
+              return;
+            }
+
+            const via = ctx.net.via.client(ctx.dev.id);
+            if (!ctx.dev.online()) {
+              ctx.response.send(200, renderDevPage("offline", devPort));
+              return;
+            }
+
+            if (!ctx.net.reachable("tcp", "127.0.0.1", devPort, via)) {
+              ctx.response.send(200, renderDevPage("not_ready", devPort));
+              return;
+            }
+
+            ctx.proxy.to("http://127.0.0.1:" + String(devPort), {
+              via: via,
+              use_target_host: true,
+            });
+#@build else
+  routes:
+    - /=file:///lzcapp/pkg/content/dist
+#@build end

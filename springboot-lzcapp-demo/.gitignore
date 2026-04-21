@@ -1,0 +1,4 @@
+/outputs
+*.lpk
+backend/.gradle/
+backend/build/
